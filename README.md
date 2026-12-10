@@ -45,7 +45,7 @@ Run the cell from this folder. It writes `ngram_1960_1985_v2026-12-10.csv`, `fig
 
 The broad search is noisy: many matches are travel, food, or birth-control stories that mention "cost". The paper reports it, explains the noise, and uses the targeted search as its main measure. ProQuest counts include articles marked as duplicates (the same story in more than one edition); baselines include them in the same way.
 
-**Fiscal and welfare figures (Table 1 and Background).** Gutiérrez (2008), *Fertile Matters*, p. 37; Napili (2019), CRS Report R45181, Table 1 (Title X appropriations); Hernández (1976), *Chicano Law Review*; U.S. General Accounting Office (1977), *Impact of Illegal Aliens on Public Assistance Programs* (GGD-78-20). Page numbers are in `provenance_fiscal.csv`.
+**Fiscal and welfare figures (Table 1 and Background).** Gutiérrez (2008), *Fertile Matters*, p. 37; Napili (2018), CRS Report R45181, Table 1 (Title X appropriations); Hernández (1976), *Chicano Law Review*; U.S. General Accounting Office (1977), *Impact of Illegal Aliens on Public Assistance Programs* (GGD-78-20). Page numbers are in `provenance_fiscal.csv`.
 
 ## Limits
 
