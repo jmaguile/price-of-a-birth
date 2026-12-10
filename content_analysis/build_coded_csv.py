@@ -1,0 +1,121 @@
+"""Build latimes_targeted_coded CSV from the coder's decisions (below) plus
+date/section metadata parsed from each OCR'd ProQuest header.
+Codes were assigned by reading each article; notes are the coder's own words."""
+import re, sys, pathlib, csv
+txt_dir, out = pathlib.Path(sys.argv[1]), sys.argv[2]
+E, R, D, N = "endorses", "reports", "disputes", "NA"
+# id: (duplicate_of, about_immigration, cost_frame, births_children_cost, mexican_women, stance, sterilization, note)
+C = {
+"156399354": ("",0+1,1,0,1,R,0,"INS official raises a Mexican mother's $260 monthly welfare aid as grounds to deny her papers; children are US citizens."),
+"156362489": ("156399354",1,1,0,1,R,0,"Other edition of the same story."),
+"156371017": ("",0,0,0,0,N,0,"Profile of California Rural Legal Assistance; not about immigration."),
+"156686322": ("",0,0,0,0,N,0,"Reagan state welfare reform plan; immigrants not discussed."),
+"157191501": ("",1,1,1,1,R,0,"Portraits of undocumented Orange County residents as workers and taxpayers; notes US-born children may get AFDC."),
+"157206956": ("",1,1,0,0,D,0,"Immigration lawyer argues the hiring ban itself pushes families onto welfare, inverting the cost claim."),
+"157207443": ("",1,1,1,0,E,0,"INS officers say taxpayers carry welfare costs and that a child born in the US blocks enforcement; no opposing voice."),
+"157236717": ("",0,0,0,1,N,1,"Federally funded pilot sterilization of low-income women in LA priced as a 'bargain'; Chicana activist calls it racist."),
+"157250202": ("",1,1,0,0,E,0,"Population-control op-ed arguing the US can no longer afford immigration."),
+"157292297": ("",1,0,0,1,N,0,"Exploitation of undocumented Mexican domestic workers; one woman refuses to use her citizen child for status."),
+"157369149": ("",1,1,1,1,R,0,"Officials estimate over $1M a year in maternity costs for alien women at County-USC Women's Hospital; critics call the claim a racist stereotype."),
+"157404921": ("",1,1,1,1,R,0,"Story of a Mexican woman giving birth at county expense; administrator says most mothers are legal residents."),
+"157531231": ("",0,0,0,0,N,0,"Ambulance-chasing ring at County-USC preyed on poor Spanish-speaking patients; not about public cost of immigrants."),
+"157664624": ("",0,0,0,0,N,0,"Hunger in Los Angeles; profiles of poor families; not about immigration."),
+"157595445": ("157664624",0,0,0,0,N,0,"Other edition of the same story."),
+"157608010": ("",0,0,0,0,N,1,"Page of classified ads; matched the search only through ad text."),
+"157638651": ("",0,0,0,0,N,1,"Page of classified ads; matched the search only through ad text."),
+"157645439": ("",1,1,0,0,E,0,"Justice Department testimony: illegal immigration imposes costs on taxpayers and takes jobs from welfare recipients."),
+"157675092": ("",1,1,0,0,R,0,"Columnist proposes ID cards; concedes most undocumented workers are law-abiding while some use welfare."),
+"157730158": ("",0,0,0,0,N,0,"Barrio gang life in San Gabriel Valley; not about immigration."),
+"157771727": ("",1,1,0,0,E,0,"Readers' letters object to the cost of resettling Vietnamese refugees."),
+"157871205": ("",1,1,0,0,D,0,"Elderly undocumented denied SSI; advocates show the caseload and its cost are tiny."),
+"157872548": ("157871205",1,1,0,0,D,0,"Other edition of the same story."),
+"157929963": ("",1,1,0,0,E,0,"Reader letter backs sweeps and complains of legal aid at taxpayer expense."),
+"157964941": ("",0,0,0,0,N,0,"American Indian free clinic in LA; not about immigration."),
+"157990605": ("",0,1,0,0,E,0,"County begins billing clinic patients; a spokesman says some patients hide identity because they are undocumented."),
+"158016496": ("",1,1,0,0,R,0,"Orange County seminar debates immigration; studies on cost cited and challenged."),
+"158129867": ("",1,0,0,1,N,0,"Feature on daily lives of undocumented workers, including a pregnant woman who fled Mexico."),
+"158038123": ("158129867",1,0,0,1,N,0,"Other edition of the same story."),
+"158202037": ("",1,0,0,1,N,0,"Tucson nun and aid workers charged for counseling undocumented clients, one a pregnant teenager."),
+"158101601": ("158202037",1,0,0,1,N,0,"Other edition of the same story."),
+"158145936": ("",0,0,0,0,N,0,"Child welfare conference on Asian and Mexican-American families; stress of undocumented status mentioned."),
+"158171743": ("",1,0,0,1,N,0,"First-person essay on Mexican migrants' hardship, including a mother whose baby died."),
+"158206404": ("",1,0,0,0,N,0,"Carter administration nears an immigration plan; costs discussed are those of ID cards, not immigrants."),
+"158255097": ("158206404",1,0,0,0,N,0,"Other edition of the same story."),
+"158294030": ("158206404",1,0,0,0,N,0,"Other edition of the same story."),
+"158208235": ("",1,1,0,0,E,0,"State attorney general's task force says undocumented workers impose social costs by pushing residents onto welfare."),
+"158208756": ("",1,1,0,0,R,0,"Long report calling the influx out of control; an INS-funded cost estimate is set against surveys showing little welfare use."),
+"158213951": ("",1,0,0,0,N,0,"Carter immigration policy delayed; no cost claim."),
+"158249082": ("",1,1,1,1,R,0,"County votes to sue the US over $50.7M in health costs; Schabarum says about half of County-USC babies have undocumented mothers; a supervisor questions the estimate."),
+"158246134": ("158249082",1,1,1,1,R,0,"Other edition of the same story."),
+"158246305": ("",0,0,0,0,N,0,"Mental health care for Mexican Americans; raids mentioned as a stressor."),
+"158408694": ("158246305",0,0,0,0,N,0,"Same article reprinted in another section."),
+"158261790": ("",1,0,0,0,N,0,"Carter plan narrows employer sanctions; no cost claim."),
+"158264769": ("",1,0,0,0,N,0,"Civil liberties op-ed against national ID cards."),
+"158284896": ("",1,0,0,0,N,0,"Carter questions cabinet panel's ID proposals; no cost claim."),
+"158296667": ("",1,0,0,0,N,0,"Mexican unemployment and lack of a welfare system as the push behind migration."),
+"158346212": ("",0,0,0,0,N,0,"Profile of Assemblywoman Maxine Waters; immigration mentioned in passing."),
+"158459906": ("158346212",0,0,0,0,N,0,"Other edition of the same story."),
+"158358645": ("",1,1,0,0,R,0,"Carter amnesty plan would bar newly legalized immigrants from federal welfare for five years."),
+"158377655": ("",1,0,0,0,N,0,"Profile of Baja California's governor-elect; border population growth."),
+"158394785": ("",0,1,1,1,E,0,"County-USC neonatal staff estimate, without records, that half or more of Spanish-surname newborns have undocumented parents and say this drains care; no opposing voice."),
+"158439629": ("",1,1,1,1,D,0,"Hearing witnesses say undocumented immigrants pay more in taxes than they use; county cites 9,000 births a year and $10M in aid to citizen children."),
+"158410917": ("158439629",1,1,1,1,D,0,"Other edition of the same story."),
+"158417240": ("",0,0,0,0,N,0,"Television listings page; matched only through program text."),
+"158418343": ("",1,1,0,0,E,0,"Reader letters argue undocumented immigration raises welfare and crime costs and cite Mexico's birthrate."),
+"158490139": ("",0,0,0,0,N,0,"Interview with HUD Secretary Patricia Harris on Black poverty."),
+"158505060": ("",1,0,0,0,N,0,"Social Security Administration tightens card rules; cost is administrative."),
+"158521097": ("",1,0,0,0,N,0,"Mariachi musicians blame undocumented players for lost jobs; labor, not public cost."),
+"158551808": ("158521097",1,0,0,0,N,0,"Other edition of the same story."),
+"158535761": ("",1,1,0,0,D,0,"Op-ed argues denying health care to undocumented immigrants would cost the county more and that they pay taxes."),
+"158559850": ("",1,1,1,0,R,0,"School districts weigh the cost of educating immigrant children, legal or not."),
+"158569240": ("",0,0,0,0,N,0,"Census Bureau's counting problems; undocumented people mentioned in passing."),
+"158600743": ("158569240",0,0,0,0,N,0,"Other edition of the same story."),
+"158613138": ("",0,1,0,0,E,0,"Welfare fraud series; undocumented applicants listed among fraud types."),
+"158603579": ("158613138",0,1,0,0,E,0,"Other edition of the same story."),
+"158613884": ("158613138",0,1,0,0,E,0,"Other edition of the same story."),
+"158614289": ("158613138",0,1,0,0,E,0,"Other edition of the same story."),
+"158615735": ("158613138",0,1,0,0,E,0,"Other edition of the same story."),
+"158612652": ("",1,1,1,0,R,0,"San Fernando Valley relies on undocumented labor; county pays $10M a year in AFDC for their US-born children and estimates $40-57M in medical costs."),
+"158615335": ("158612652",1,1,1,0,R,0,"Other edition of the same story."),
+"158624627": ("",1,1,1,0,R,0,"Officials fear long-run costs if US-born children of undocumented parents go on aid; evidence on net cost unclear."),
+"158692008": ("158624627",1,1,1,0,R,0,"Other edition of the same story."),
+"158656039": ("",0,0,0,0,N,0,"Congressional campaign fundraiser; not about immigration."),
+"158659763": ("",1,1,0,0,D,0,"Op-ed opposes limiting county health care for undocumented immigrants."),
+"158754614": ("",1,1,0,0,R,1,"House committee says aid to Mexico, including birth control programs, is the long-run fix; GAO welfare estimate cited."),
+"158663905": ("158754614",1,1,0,0,R,1,"Other edition of the same story."),
+"158700651": ("158754614",1,1,0,0,R,1,"Other edition of the same story."),
+"158680301": ("",1,1,1,1,R,0,"Orange County: care for alien mothers was about 70% of $38M in alien care costs, with 120-125 deliveries a month; framed as a moral dilemma."),
+"158713965": ("",1,1,0,0,D,0,"Op-ed on labor opposing raids; cites Labor Department data that most undocumented workers pay taxes."),
+"158720485": ("",1,1,0,0,D,0,"Editorial backs county decision to keep treating undocumented patients."),
+"158744283": ("",0,0,0,0,N,0,"School desegregation plan; mentions Anglo birthrate."),
+"158742451": ("158744283",0,0,0,0,N,0,"Continuation page of the same story."),
+"158883010": ("",0,0,0,0,N,0,"Tenants facing rent hikes; some undocumented mentioned."),
+"158902292": ("",1,1,0,1,D,0,"Studio City motel housing undocumented tenants; landlady rejects claims they live on welfare."),
+"158903805": ("",0,0,0,0,N,0,"Report on unequal health care for California's poor."),
+"158922993": ("",1,1,0,0,R,0,"Editorial: county will treat undocumented patients; state should share the cost."),
+"158936043": ("",1,0,0,0,N,0,"Clinic screening Indochinese refugees, who are legal and Medi-Cal eligible."),
+"158961586": ("",0,0,0,0,N,0,"News briefs; a welfare fraud trial and an immigration arrest."),
+"159005925": ("",1,0,0,1,N,0,"AP: undocumented mother reclaims son found near the border."),
+"158965208": ("159005925",1,0,0,1,N,0,"Other edition of the same story."),
+"159022020": ("159005925",1,0,0,1,N,0,"Other edition of the same story."),
+"162707469": ("",1,1,0,0,D,0,"Scheer series part 1: recalls the old 'Mexican problem' cost panic and reports Carter's view that undocumented immigrants are not a tax burden."),
+"162592118": ("",1,1,1,1,D,0,"Scheer series part 2: a 1976 law change aimed at Mexican women giving birth in the US; examines effects on citizen children."),
+"162669846": ("",1,1,0,0,R,0,"Readers' letters for and against Scheer; population and welfare arguments."),
+"162693886": ("",1,0,0,0,N,0,"San Diego farm-worker training grant moves; official says undocumented workers rarely use welfare."),
+}
+assert len(C) == 96, len(C)
+rows = []
+for f in sorted(txt_dir.glob("*.txt")):
+    head = re.sub(r"\s+", " ", f.read_text(errors="ignore")[:600])
+    m = re.search(r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}), (19[67]\d)", head)
+    import datetime
+    date = datetime.datetime.strptime(" ".join(m.groups()), "%b %d %Y").date().isoformat()
+    title = re.split(r" Los \w+ Times \(1923", head)[0][:140].strip()
+    pg = re.search(r"pg\. ?([A-Z_]*\d*[A-Z]?\d*)", head)
+    dup, ab, cf, bc, mw, st, ster, note = C[f.stem]
+    rows.append(dict(doc_id=f.stem, date=date, title=title, section="", pages=pg.group(1) if pg else "",
+        duplicate_of=dup, about_immigration=ab, cost_frame=cf, births_children_cost=bc,
+        mexican_women=mw, stance=st if cf else "NA", sterilization=ster, note=note))
+with open(out, "w", newline="") as fh:
+    w = csv.DictWriter(fh, fieldnames=list(rows[0])); w.writeheader(); w.writerows(rows)
+print(len(rows), "rows written")
